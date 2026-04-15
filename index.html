@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>谜语小怪</title>
+  <style>
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #f5f5f7;
+      --card-bg: rgba(255, 255, 255, 0.72);
+      --card-border: rgba(255, 255, 255, 0.6);
+      --card-shadow: 0 2px 40px rgba(0, 0, 0, 0.04), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+      --card-shadow-hover: 0 8px 60px rgba(0, 0, 0, 0.08), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+      --text-primary: #1d1d1f;
+      --text-secondary: #86868b;
+      --text-tertiary: #aeaeb2;
+      --accent: #0071e3;
+      --answer-bg: rgba(0, 0, 0, 0.03);
+      --answer-border: rgba(0, 0, 0, 0.04);
+      --transition: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      --transition-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      padding: 40px 20px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 背景装饰 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -40%;
+      left: -20%;
+      width: 80%;
+      height: 80%;
+      background: radial-gradient(ellipse, rgba(0, 113, 227, 0.04) 0%, transparent 70%);
+      pointer-events: none;
+      animation: drift 20s ease-in-out infinite alternate;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      bottom: -30%;
+      right: -20%;
+      width: 70%;
+      height: 70%;
+      background: radial-gradient(ellipse, rgba(175, 82, 222, 0.03) 0%, transparent 70%);
+      pointer-events: none;
+      animation: drift 25s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes drift {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(40px, 20px); }
+    }
+
+    /* 卡片 */
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card-bg);
+      backdrop-filter: saturate(180%) blur(40px);
+      -webkit-backdrop-filter: saturate(180%) blur(40px);
+      border: 1px solid var(--card-border);
+      border-radius: 28px;
+      box-shadow: var(--card-shadow);
+      padding: 52px 44px 44px;
+      position: relative;
+      opacity: 0;
+      animation: cardEnter 1s var(--transition) 0.15s forwards;
+      transition: box-shadow 0.5s var(--transition), transform 0.5s var(--transition);
+      z-index: 1;
+    }
+
+    .card:hover {
+      box-shadow: var(--card-shadow-hover);
+      transform: translateY(-1px);
+    }
+
+    /* 页面标题 */
+    .page-title {
+      font-size: 2.8rem;
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      color: var(--text-primary);
+      margin-bottom: 40px;
+      z-index: 1;
+      position: relative;
+      opacity: 0;
+      animation: fadeUp 0.8s var(--transition) 0.1s forwards;
+    }
+
+    /* 谜面——核心视觉焦点 */
+    .question {
+      font-size: 1.75rem;
+      font-weight: 300;
+      line-height: 2;
+      color: var(--text-primary);
+      letter-spacing: 0.08em;
+      margin-bottom: 28px;
+      min-height: 80px;
+      text-align: center;
+      transition: opacity 0.3s var(--transition);
+    }
+
+    /* 谜目——色条 + 文字 */
+    .hint-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .hint-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: background-color 0.5s var(--transition);
+    }
+
+    .hint-text {
+      font-size: 0.85rem;
+      font-weight: 400;
+      color: var(--text-secondary);
+      letter-spacing: 0.06em;
+    }
+
+    /* 答案色块区域——用独立的背景色块自然区分 */
+    .answer-zone {
+      background: var(--answer-bg);
+      border: 1px solid var(--answer-border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      cursor: pointer;
+      transition: all 0.4s var(--transition);
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .answer-zone:hover {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .answer-zone:active {
+      transform: scale(0.985);
+    }
+
+    .answer-zone.revealed {
+      background: rgba(0, 113, 227, 0.04);
+      border-color: rgba(0, 113, 227, 0.1);
+    }
+
+    /* 答案文字 */
+    .answer {
+      font-size: 1.6rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      text-align: center;
+      filter: blur(12px);
+      opacity: 0;
+      transition: filter 0.6s var(--transition), opacity 0.4s var(--transition);
+      letter-spacing: 0.2em;
+    }
+
+    .answer.revealed {
+      filter: blur(0);
+      opacity: 1;
+      user-select: auto;
+    }
+
+    /* 揭晓提示文字 */
+    .answer-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.3s var(--transition);
+      font-size: 0.82rem;
+      font-weight: 300;
+      color: var(--text-tertiary);
+      letter-spacing: 0.1em;
+    }
+
+    .answer-zone.revealed .answer-placeholder {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 按钮组 */
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+      max-width: 440px;
+      margin-top: 20px;
+      z-index: 1;
+      position: relative;
+      opacity: 0;
+      animation: fadeUp 0.8s var(--transition) 0.45s forwards;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex: 1;
+      padding: 15px 24px;
+      border-radius: 980px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      border: none;
+      cursor: pointer;
+      transition: all 0.35s var(--transition);
+      outline: none;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      opacity: 0.7;
+      transition: transform 0.3s var(--transition), opacity 0.3s var(--transition);
+    }
+
+    /* 上一题（描边） */
+    .btn-prev {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid rgba(0, 0, 0, 0.1);
+    }
+
+    .btn-prev:hover {
+      border-color: rgba(0, 0, 0, 0.2);
+      color: var(--text-primary);
+    }
+
+    .btn-prev:hover svg {
+      transform: translateX(-3px);
+      opacity: 1;
+    }
+
+    .btn-prev:disabled {
+      opacity: 0.3;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    /* 下一题（填充） */
+    .btn-next {
+      background: var(--text-primary);
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .btn-next:hover {
+      background: #333;
+      transform: scale(1.015);
+    }
+
+    .btn-next:hover svg {
+      transform: translateX(3px);
+      opacity: 1;
+    }
+
+    /* 底部计数 */
+    .counter {
+      margin-top: 28px;
+      font-size: 0.78rem;
+      font-weight: 300;
+      color: var(--text-tertiary);
+      letter-spacing: 0.15em;
+      z-index: 1;
+      position: relative;
+      opacity: 0;
+      animation: fadeUp 0.8s var(--transition) 0.65s forwards;
+    }
+
+    /* 动画 */
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(15px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* 切题动画 */
+    .card.switching .question,
+    .card.switching .hint-row,
+    .card.switching .answer-zone {
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    .card.switching-in .question {
+      animation: fadeIn 0.5s var(--transition) 0.05s forwards;
+      opacity: 0;
+    }
+
+    .card.switching-in .hint-row {
+      animation: fadeIn 0.4s var(--transition) 0.1s forwards;
+      opacity: 0;
+    }
+
+    .card.switching-in .answer-zone {
+      animation: fadeUp 0.5s var(--transition) 0.15s forwards;
+      opacity: 0;
+    }
+
+    /* 响应式 */
+    @media (max-width: 520px) {
+      body { padding: 24px 16px; }
+      .card {
+        padding: 40px 28px 36px;
+        border-radius: 22px;
+      }
+      .question {
+        font-size: 1.4rem;
+        margin-bottom: 32px;
+      }
+      .answer { font-size: 1.35rem; }
+      .answer-zone { padding: 16px 20px; border-radius: 14px; }
+      .btn-group { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="page-title">谜语小怪</div>
+
+  <div class="card" id="card">
+    <!-- 谜面 -->
+    <div class="question" id="question">加载中…</div>
+
+    <!-- 谜目：色点 + 文字 -->
+    <div class="hint-row">
+      <div class="hint-dot" id="hint-dot"></div>
+      <span class="hint-text" id="hint-text"></span>
+    </div>
+
+    <!-- 谜底 -->
+    <div class="answer-zone" id="answer-zone" onclick="toggleAnswer()">
+      <div class="answer-placeholder">点击查看谜底</div>
+      <div class="answer" id="answer">—</div>
+    </div>
+  </div>
+
+  <div class="btn-group">
+    <button class="btn btn-prev" id="btn-prev" onclick="prevRiddle()" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5"/>
+        <path d="m12 19-7-7 7-7"/>
+      </svg>
+      上一题
+    </button>
+    <button class="btn btn-next" onclick="nextRiddle()">
+      下一题
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12h14"/>
+        <path d="m12 5 7 7-7 7"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="counter"><span id="total">0</span> 则</div>
+
+  <script src="riddles_data.js"></script>
+  <script>
+    (function () {
+      var total = RIDLLES.length;
+      var revealed = false;
+
+      var elCard = document.getElementById('card');
+      var elDot = document.getElementById('hint-dot');
+      var elHintText = document.getElementById('hint-text');
+      var elQuestion = document.getElementById('question');
+      var elAnswer = document.getElementById('answer');
+      var elZone = document.getElementById('answer-zone');
+      var elTotal = document.getElementById('total');
+      var elBtnPrev = document.getElementById('btn-prev');
+
+      elTotal.textContent = total.toLocaleString();
+
+      /* Fisher-Yates 洗牌 */
+      var deck = [];
+      var deckPos = 0;
+
+      function shuffleDeck() {
+        deck = [];
+        for (var i = 0; i < total; i++) deck.push(i);
+        for (var i = deck.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+        }
+        deckPos = 0;
+      }
+
+      /* 历史记录，支持上一题 */
+      var history = [];
+      var historyPos = -1;
+
+      function getNextIndex() {
+        if (deckPos >= deck.length) shuffleDeck();
+        return deck[deckPos++];
+      }
+
+      /* 谜目颜色映射 */
+      var palette = [
+        '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
+        '#F7DC6F', '#BB8FCE', '#FF8A5C', '#82E0AA',
+        '#F1948A', '#85C1E9', '#F0B27A', '#AED6F1'
+      ];
+
+      function categoryColor(hint) {
+        var hash = 0;
+        for (var i = 0; i < hint.length; i++) {
+          hash = ((hash << 5) - hash) + hint.charCodeAt(i);
+          hash |= 0;
+        }
+        return palette[Math.abs(hash) % palette.length];
+      }
+
+      /* 格式化谜目为"打一XX" */
+      function formatHint(hint) {
+        if (hint === '字谜') return '打一字';
+        if (hint.indexOf('打一') === 0) return hint;
+        return '打一' + hint;
+      }
+
+      /* 谜面按标点换行：句末标点后插入 <br> */
+      function formatQuestion(text) {
+        return text.replace(/([，。！？；、,!?;])/g, '$1<br>');
+      }
+
+      function showRiddle(idx) {
+        var r = RIDLLES[idx];
+        elQuestion.innerHTML = formatQuestion(r[0]);
+        elDot.style.backgroundColor = categoryColor(r[1]);
+        elHintText.textContent = formatHint(r[1]);
+        elAnswer.textContent = r[2];
+        hideAnswer();
+      }
+
+      function goForward() {
+        var idx = getNextIndex();
+        historyPos++;
+        history.length = historyPos;
+        history.push(idx);
+        elBtnPrev.disabled = (historyPos <= 0);
+        return idx;
+      }
+
+      function goBack() {
+        if (historyPos <= 0) return;
+        historyPos--;
+        elBtnPrev.disabled = (historyPos <= 0);
+        return history[historyPos];
+      }
+
+      function toggleAnswer() {
+        if (revealed) {
+          hideAnswer();
+        } else {
+          elAnswer.classList.add('revealed');
+          elZone.classList.add('revealed');
+          revealed = true;
+        }
+      }
+
+      function hideAnswer() {
+        elAnswer.classList.remove('revealed');
+        elZone.classList.remove('revealed');
+        revealed = false;
+      }
+
+      window.toggleAnswer = toggleAnswer;
+
+      function switchCard(getIdx) {
+        elCard.classList.add('switching');
+        setTimeout(function () {
+          var idx = getIdx();
+          showRiddle(idx);
+          elCard.classList.remove('switching');
+          elCard.classList.add('switching-in');
+          setTimeout(function () {
+            elCard.classList.remove('switching-in');
+          }, 550);
+        }, 180);
+      }
+
+      window.nextRiddle = function () {
+        switchCard(goForward);
+      };
+
+      window.prevRiddle = function () {
+        if (historyPos <= 0) return;
+        switchCard(goBack);
+      };
+
+      /* 初始化 */
+      shuffleDeck();
+      var firstIdx = goForward();
+      showRiddle(firstIdx);
+    })();
+  </script>
+
+</body>
+</html>
